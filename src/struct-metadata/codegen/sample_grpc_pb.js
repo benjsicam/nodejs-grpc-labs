@@ -31,4 +31,4 @@ var EntityServiceService = exports.EntityServiceService = {
   },
 };
 
-exports.EntityServiceClient = grpc.makeGenericClientConstructor(EntityServiceService);
+exports.EntityServiceClient = grpc.makeGenericClientConstructor(EntityServiceService, 'EntityService');

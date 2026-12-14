@@ -1,3 +1,4 @@
+// The generated message classes register themselves on the global `proto` namespace
 require('google-protobuf/google/protobuf/struct_pb.js')
 require('./codegen/sample_pb.js')
 
@@ -9,7 +10,7 @@ const services = require('./codegen/sample_grpc_pb')
 // Service Implementation
 const create = ({ request }, callback) => {
   const entity = {
-    id: faker.datatype.number(),
+    id: faker.number.int({ max: 999999 }),
     name: request.getName(),
     metadata: request.getMetadata().toJavaScript()
   }
@@ -31,11 +32,9 @@ const server = new grpc.Server()
 // Add Service Implementation to Server
 server.addService(services.EntityServiceService, { create })
 
-// Start the gRPC Server
-server.bindAsync('0.0.0.0:50051', grpc.ServerCredentials.createInsecure(), (err) => {
+// Start the gRPC Server (since @grpc/grpc-js 1.10, bindAsync starts the server; calling server.start() is no longer needed)
+server.bindAsync('0.0.0.0:50051', grpc.ServerCredentials.createInsecure(), (err, port) => {
   if (err) return console.error(err)
 
-  console.info(`gRPC Server is now listening on port 50051`)
-
-  server.start()
+  console.info(`gRPC Server is now listening on port ${port}`)
 })

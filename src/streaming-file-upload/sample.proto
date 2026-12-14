@@ -3,6 +3,8 @@ syntax = "proto3";
 package file;
 
 enum Status {
+  // proto3 enums must start at zero; the zero value is the default when no status is set
+  STATUS_UNSPECIFIED = 0;
   SUCCESS = 1;
   FAILED = 2;
 }
@@ -16,6 +18,7 @@ message FileMetadata {
 }
 
 message FileUploadRequest {
+  // The first message of the stream carries the metadata, every message after it carries a chunk of the file
   oneof request {
     FileMetadata metadata = 1;
     File file = 2;
