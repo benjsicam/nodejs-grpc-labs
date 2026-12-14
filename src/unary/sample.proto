@@ -3,12 +3,12 @@ syntax = "proto3";
 package math;
 
 message SubtractionRequest {
-  float minuend = 1;
-  float subtrahend = 2;
+  double minuend = 1;
+  double subtrahend = 2;
 }
 
 message SubtractionResponse {
-  float difference = 1;
+  double difference = 1;
 }
 
 service SubtractionService {

@@ -102,3 +102,7 @@ dist
 
 # TernJS port file
 .tern-port
+
+# Files written by the streaming file upload/download labs
+src/streaming-file-upload/files/uploads/
+src/streaming-file-download/files/downloads/

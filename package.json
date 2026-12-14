@@ -1,11 +1,34 @@
 {
   "name": "nodejs-grpc-labs",
-  "version": "1.0.0",
+  "version": "2.0.0",
+  "private": true,
   "type": "module",
   "description": "Random gRPC + Node.js samples and experiments for learning/reference purposes",
+  "engines": {
+    "node": ">=22.13.0"
+  },
   "scripts": {
-    "lint": "eslint --max-warnings=0 '{src,__tests__}/**/*.js'",
-    "lint:fix": "eslint --fix '{src,__tests__}/**/*.js'"
+    "lint": "eslint --max-warnings=0 .",
+    "lint:fix": "eslint --fix .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "node --test --test-concurrency=1 \"test/**/*.test.js\"",
+    "check": "npm run lint && npm run format:check && npm test",
+    "codegen:struct-metadata": "cd src/struct-metadata && grpc_tools_node_protoc --js_out=import_style=commonjs,binary:./codegen --grpc_out=grpc_js:./codegen ./sample.proto",
+    "unary:server": "node src/unary/server.js",
+    "unary:client": "node src/unary/client.js",
+    "client-streaming:server": "node src/client-streaming/server.js",
+    "client-streaming:client": "node src/client-streaming/client.js",
+    "server-streaming:server": "node src/server-streaming/server.js",
+    "server-streaming:client": "node src/server-streaming/client.js",
+    "chat:server": "node src/chat-duplex-streaming/server.js",
+    "chat:client": "node src/chat-duplex-streaming/client.js",
+    "struct-metadata:server": "node src/struct-metadata/server.js",
+    "struct-metadata:client": "node src/struct-metadata/client.js",
+    "file-upload:server": "node src/streaming-file-upload/server.js",
+    "file-upload:client": "node src/streaming-file-upload/client.js",
+    "file-download:server": "node src/streaming-file-download/server.js",
+    "file-download:client": "node src/streaming-file-download/client.js"
   },
   "repository": {
     "type": "git",
@@ -27,17 +50,20 @@
   },
   "homepage": "https://github.com/benjsicam/nodejs-grpc-labs#readme",
   "dependencies": {
-    "@faker-js/faker": "^7.6.0",
-    "@grpc/grpc-js": "^1.8.12",
-    "@grpc/proto-loader": "^0.7.5",
-    "google-protobuf": "^3.21.2",
-    "lodash": "^4.17.21"
+    "@faker-js/faker": "^10.6.0",
+    "@grpc/grpc-js": "^1.14.7",
+    "@grpc/proto-loader": "^0.8.1",
+    "google-protobuf": "^4.0.3"
   },
   "devDependencies": {
-    "eslint": "^8.35.0",
-    "eslint-config-prettier": "^8.7.0",
-    "eslint-plugin-import": "^2.27.5",
-    "eslint-plugin-prettier": "^4.2.1",
-    "prettier": "^2.8.4"
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "globals": "^17.15.0",
+    "grpc-tools": "^1.13.1",
+    "prettier": "^3.10.2"
+  },
+  "allowScripts": {
+    "grpc-tools": true
   }
 }

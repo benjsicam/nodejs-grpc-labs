@@ -1,10 +1,12 @@
-import fs from 'fs'
+import fs from 'node:fs'
+import path from 'node:path'
+import { pipeline } from 'node:stream/promises'
 
 import * as grpc from '@grpc/grpc-js'
 import * as protoLoader from '@grpc/proto-loader'
 
-// Resolve the Protobuf Definition
-const SERVICE_PROTO = './sample.proto'
+// Resolve the Protobuf Definition (relative to this file, so the lab can be started from any directory)
+const SERVICE_PROTO = path.join(import.meta.dirname, 'sample.proto')
 
 const packageDefinition = protoLoader.loadSync(SERVICE_PROTO, {
   enums: String,
@@ -19,6 +21,8 @@ const client = new serviceProto.file.FileUploadService('localhost:50051', grpc.c
 
 // Invoke the Service operation/function and get a Writable stream back
 const call = client.upload((err, response) => {
+  client.close()
+
   if (err) return console.error(err)
 
   console.log('Upload Status:', response.status)
@@ -31,19 +35,18 @@ call.write({
   }
 })
 
-// Read the file to be sent onto a Readable stream
-const file = fs.createReadStream('./files/image.jpeg')
-
-// Send the file data per chunk read
-file.on('data', (chunk) => {
-  call.write({
-    file: {
-      chunk
-    }
-  })
-})
-
-// Once all chunks have been sent, end the gRPC call
-file.on('end', () => {
-  call.end()
-})
+// Then stream the file, one chunk per message. pipeline() takes care of backpressure
+// (it waits whenever the gRPC stream's buffer is full) and ends the call once the whole file has been sent.
+try {
+  await pipeline(
+    fs.createReadStream(path.join(import.meta.dirname, 'files', 'image.jpeg')),
+    async function* (chunks) {
+      for await (const chunk of chunks) yield { file: { chunk } }
+    },
+    call
+  )
+} catch (err) {
+  // gRPC errors (they carry call metadata) are already reported by the upload callback above.
+  // Anything else, such as the local file not being readable, is reported here.
+  if (!(err.metadata instanceof grpc.Metadata)) console.error(err)
+}
