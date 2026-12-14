@@ -58,7 +58,8 @@ export const runClient = async (lab, { input, timeout = 10_000 } = {}) => {
   if (input !== undefined) child.stdin.end(input)
 
   const timer = setTimeout(() => child.kill(), timeout)
-  const [code] = await once(child, 'exit')
+  // 'close' (unlike 'exit') fires once the child's stdout and stderr have been fully read
+  const [code] = await once(child, 'close')
   clearTimeout(timer)
 
   return { code, ...output }
