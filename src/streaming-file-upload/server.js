@@ -21,8 +21,13 @@ const packageDefinition = protoLoader.loadSync(SERVICE_PROTO, {
 const serviceProto = grpc.loadPackageDefinition(packageDefinition)
 
 // Service Implementation
+
+// An Error carrying the gRPC status code to send back to the client
+const grpcError = (code, message) => Object.assign(new Error(message), { code })
+
 const upload = async (call, callback) => {
   let file
+  let filePath
 
   try {
     // A client stream is an async iterable, so the messages can be consumed with for await...of
@@ -30,18 +35,20 @@ const upload = async (call, callback) => {
       // With `oneofs: true`, the `request` property names the field of the oneof that is set
       switch (fileStream.request) {
         case 'metadata': {
-          // Only keep the base name, so a client can't write outside of the uploads directory
-          const fileName = path.basename(fileStream.metadata.fileName)
+          const { fileName } = fileStream.metadata
+
+          // Only accept a plain file name, so a client can't write outside of the uploads directory
+          if (!fileName || fileName !== path.basename(fileName)) throw grpcError(grpc.status.INVALID_ARGUMENT, 'Invalid file name.')
 
           await fs.promises.mkdir(UPLOADS_DIR, { recursive: true })
-          file = fs.createWriteStream(path.join(UPLOADS_DIR, fileName))
+
+          // Write to a temporary file first, so a failed upload never leaves a partial file under the final name
+          filePath = path.join(UPLOADS_DIR, fileName)
+          file = fs.createWriteStream(`${filePath}.part`)
           break
         }
         case 'file':
-          if (!file)
-            throw Object.assign(new Error('The file metadata must be sent before the file contents.'), {
-              grpcCode: grpc.status.INVALID_ARGUMENT
-            })
+          if (!file) throw grpcError(grpc.status.INVALID_ARGUMENT, 'The file metadata must be sent before the file contents.')
 
           // Respect the file's backpressure: wait until it has flushed before writing more
           if (!file.write(fileStream.file.chunk)) await once(file, 'drain')
@@ -49,22 +56,31 @@ const upload = async (call, callback) => {
       }
     }
 
-    if (!file) throw Object.assign(new Error('No file was uploaded.'), { grpcCode: grpc.status.INVALID_ARGUMENT })
+    // The stream also ends when the client cancels the call, in which case the upload is incomplete
+    if (call.cancelled) throw grpcError(grpc.status.CANCELLED, 'The upload was cancelled by the client.')
 
-    // Wait until everything has been written to disk before replying
+    if (!file) throw grpcError(grpc.status.INVALID_ARGUMENT, 'No file was uploaded.')
+
+    // Wait until everything has been written to disk, then move the file into place before replying
     file.end()
     await finished(file)
+    await fs.promises.rename(file.path, filePath)
 
-    console.info(`File uploaded to ${file.path}`)
+    console.info(`File uploaded to ${filePath}`)
 
     callback(null, {
       status: 'SUCCESS'
     })
   } catch (err) {
-    file?.destroy()
+    if (file) {
+      file.destroy()
+      await fs.promises.rm(file.path, { force: true })
+    }
+
     console.error('Upload failed:', err.message)
 
-    callback({ code: err.grpcCode ?? grpc.status.INTERNAL, details: err.message })
+    // Errors without a gRPC status code (e.g. disk errors) are reported as INTERNAL
+    callback({ code: typeof err.code === 'number' ? err.code : grpc.status.INTERNAL, details: err.message })
   }
 }
 

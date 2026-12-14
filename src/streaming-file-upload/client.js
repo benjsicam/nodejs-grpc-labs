@@ -23,7 +23,10 @@ const client = new serviceProto.file.FileUploadService('localhost:50051', grpc.c
 const call = client.upload((err, response) => {
   client.close()
 
-  if (err) return console.error(err)
+  if (err) {
+    process.exitCode = 1
+    return console.error('Upload failed:', err.details)
+  }
 
   console.log('Upload Status:', response.status)
 })
@@ -48,5 +51,8 @@ try {
 } catch (err) {
   // gRPC errors (they carry call metadata) are already reported by the upload callback above.
   // Anything else, such as the local file not being readable, is reported here.
-  if (!(err.metadata instanceof grpc.Metadata)) console.error(err)
+  if (!(err.metadata instanceof grpc.Metadata)) {
+    process.exitCode = 1
+    console.error(err)
+  }
 }

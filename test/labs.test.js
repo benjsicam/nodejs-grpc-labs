@@ -106,6 +106,12 @@ withServer('chat-duplex-streaming', () => {
 
     carol.child.stdin.end('exit\n')
   })
+
+  it('reserves the "Server" name for announcements', async () => {
+    const impostor = await runClient('chat-duplex-streaming', { input: 'Server\n' })
+
+    assert.match(impostor.stderr, /The name "Server" is already taken\./)
+  })
 })
 
 withServer('streaming-file-upload', () => {

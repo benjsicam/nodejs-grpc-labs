@@ -19,14 +19,23 @@ const serviceProto = grpc.loadPackageDefinition(packageDefinition)
 
 // Service Implementation
 const download = async (call) => {
-  // Only keep the base name, so a client can't read files outside of the files directory
-  const filePath = path.join(FILES_DIR, path.basename(call.request.fileName))
+  const { fileName } = call.request
+
+  // Only accept a plain file name, so a client can't read files outside of the files directory
+  if (!fileName || fileName !== path.basename(fileName)) {
+    // Errors are sent to the client by emitting them on the call
+    return call.emit('error', { code: grpc.status.INVALID_ARGUMENT, details: 'Invalid file name.' })
+  }
+
+  const filePath = path.join(FILES_DIR, fileName)
 
   try {
     await fs.promises.access(filePath, fs.constants.R_OK)
-  } catch {
-    // Errors are sent to the client by emitting them on the call
-    return call.emit('error', { code: grpc.status.NOT_FOUND, details: `File "${call.request.fileName}" not found.` })
+  } catch (err) {
+    if (err.code === 'ENOENT') return call.emit('error', { code: grpc.status.NOT_FOUND, details: `File "${fileName}" not found.` })
+
+    console.error('Download failed:', err.message)
+    return call.emit('error', { code: grpc.status.INTERNAL, details: 'Failed to read the file.' })
   }
 
   try {

@@ -4,7 +4,7 @@ import globals from 'globals'
 
 export default [
   {
-    ignores: ['node_modules/', 'src/struct-metadata/codegen/']
+    ignores: ['src/struct-metadata/codegen/']
   },
   js.configs.recommended,
   {

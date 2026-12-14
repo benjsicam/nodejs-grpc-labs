@@ -14,6 +14,9 @@ const serviceProto = grpc.loadPackageDefinition(packageDefinition)
 
 // Service Implementation
 
+// The name the server's own announcements are sent under
+const SERVER_NAME = 'Server'
+
 // Connected users and their open duplex streams
 const users = new Map()
 
@@ -31,7 +34,7 @@ const leave = (user, call) => {
   if (users.get(user) !== call) return
 
   users.delete(user)
-  broadcast('Server', `${user} has left the chat.`)
+  broadcast(SERVER_NAME, `${user} has left the chat.`)
 }
 
 const join = (call) => {
@@ -42,13 +45,14 @@ const join = (call) => {
     return call.emit('error', { code: grpc.status.INVALID_ARGUMENT, details: 'A "user" metadata entry is required to join the chat.' })
   }
 
-  if (users.has(user)) {
+  // "Server" is reserved for the server's own announcements
+  if (users.has(user) || user === SERVER_NAME) {
     return call.emit('error', { code: grpc.status.ALREADY_EXISTS, details: `The name "${user}" is already taken.` })
   }
 
   users.set(user, call)
   console.info(`${user} has joined the chat.`)
-  broadcast('Server', `${user} has joined the chat.`)
+  broadcast(SERVER_NAME, `${user} has joined the chat.`)
 
   // Every message the client writes on its stream is relayed to the other users
   call.on('data', ({ message }) => {
